@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitPad | Utility Launchpad</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Bungee&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            green: '#00FF94',
+                            dark: '#050505',
+                            card: '#0A0A0A',
+                            border: '#1F1F22'
+                        }
+                    },
+                    animation: {
+                        'blob': 'blob 10s infinite',
+                        'grid-flow': 'grid-flow 20s linear infinite',
+                        'grid-pulse': 'grid-pulse 4s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        'grid-flow': {
+                            '0%': { transform: 'translate(0, 0)' },
+                            '100%': { transform: 'translate(50px, 50px)' },
+                        },
+                        'grid-pulse': {
+                            '0%, 100%': { opacity: 0.4 },
+                            '50%': { opacity: 0.8 },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #020202;
+            color: #E4E4E7;
+            overflow-x: hidden;
+        }
+
+        /* --- BACKGROUND LAYERS --- */
+        .aura-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1; 
+            overflow: hidden;
+            pointer-events: none;
+            background: #020202;
+        }
+
+        .aura-blob-1 {
+            position: absolute;
+            top: 20%;
+            left: 30%;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(0, 255, 148, 0.15) 0%, transparent 70%);
+            mix-blend-mode: screen;
+            filter: blur(80px);
+            animation: blob 15s infinite ease-in-out alternate;
+            opacity: 0.8;
+        }
+
+        .aura-blob-2 {
+            position: absolute;
+            bottom: 20%;
+            right: 20%;
+            width: 40vw;
+            height: 40vw;
+            background: radial-gradient(circle, rgba(0, 200, 255, 0.1) 0%, transparent 70%);
+            mix-blend-mode: screen;
+            filter: blur(60px);
+            animation: blob 20s infinite ease-in-out alternate-reverse;
+            opacity: 0.6;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        /* Serial Grid Animation */
+        .fluid-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(var(--grid-cols), 1fr);
+            grid-template-rows: repeat(var(--grid-rows), 1fr);
+            gap: 0;
+        }
+
+        .grid-cell {
+            border: 1px solid rgba(0, 255, 148, 0.03);
+            transition: background-color 0.8s ease, border-color 0.8s ease, box-shadow 0.8s ease;
+            background-color: transparent;
+        }
+
+        .grid-cell.active {
+            background-color: rgba(0, 255, 148, 0.08);
+            border-color: rgba(0, 255, 148, 0.15);
+            box-shadow: 0 0 8px rgba(0, 255, 148, 0.1);
+        }
+
+        .grid-cell.row-active,
+        .grid-cell.col-active {
+            border-color: rgba(0, 255, 148, 0.1);
+            background-color: rgba(0, 255, 148, 0.03);
+        }
+
+        /* --- UI ELEMENTS --- */
+        .glass-panel {
+            background: rgba(5, 5, 5, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .tech-input {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #333;
+            color: #00FF94;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.3s;
+        }
+        .tech-input:focus {
+            outline: none;
+            border-color: #00FF94;
+            box-shadow: 0 0 15px rgba(0, 255, 148, 0.2);
+        }
+
+        /* Funky Title Styles */
+        .funky-title {
+            font-family: 'Bungee', cursive;
+            display: inline-block;
+        }
+        
+        .funky-title span {
+            display: inline-block;
+            transition: transform 0.2s ease;
+        }
+        
+        .funky-title:hover span {
+            transform: translateY(-5px) rotate(2deg);
+        }
+
+        /* Ensure Nav is always on top */
+        nav { z-index: 100; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen relative">
+
+    <div class="aura-wrapper">
+        <div class="aura-blob-1"></div>
+        <div class="aura-blob-2"></div>
+    </div>
+    <div class="grid-overlay">
+        <div class="fluid-grid" id="animated-grid"></div>
+    </div>
+
+    <nav class="fixed top-0 w-full bg-black/80 backdrop-blur-md border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 md:px-6 h-20 flex items-center justify-between">
+            
+            <div class="flex items-center gap-2 cursor-pointer group" onclick="switchView('landing')">
+                <div class="w-8 h-8 md:w-10 md:h-10 bg-brand-green/10 border border-brand-green text-brand-green rounded flex items-center justify-center font-bold text-lg md:text-xl group-hover:bg-brand-green group-hover:text-black transition-all">
+                    <i class="fa-solid fa-terminal"></i>
+                </div>
+                <span class="font-bold text-lg md:text-2xl tracking-tighter text-white font-mono">GitPad_</span>
+            </div>
+
+            <div class="flex gap-4 md:gap-8 text-[10px] md:text-sm font-mono text-brand-green">
+                <button onclick="scrollToEl('criteria')" class="hover:text-brand-green transition-colors">[ Criteria ]</button>
+                <button onclick="scrollToEl('docs')" class="hover:text-brand-green transition-colors">[ Docs ]</button>
+                <button onclick="switchView('trenches')" class="hover:text-brand-green transition-colors">[ Trenches ]</button>
+            </div>
+
+            <button id="wallet-btn" onclick="connectPhantom()" class="px-3 py-2 md:px-6 md:py-2.5 bg-zinc-900 border border-zinc-700 text-white font-bold rounded text-[10px] md:text-sm hover:border-brand-green hover:text-brand-green transition-all shadow-lg cursor-pointer">
+                WALLET
+            </button>
+        </div>
+    </nav>
+
+    <main class="flex-grow pt-20">
+
+        <div id="view-landing">
+            
+            <section class="min-h-[90vh] flex items-center justify-center px-6 relative">
+                <div class="text-center max-w-5xl relative z-10">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded border border-brand-green/30 bg-black/50 backdrop-blur text-brand-green text-xs font-mono mb-8">
+                        <span class="w-2 h-2 rounded-full bg-brand-green animate-pulse"></span>
+                        SYSTEM ONLINE: SOLANA MAINNET
+                    </div>
+                    
+                    <h1 class="text-4xl md:text-8xl font-black tracking-tighter mb-6 leading-none funky-title">
+                        <span class="letter-c" style="color: #00FF94;">C</span>
+                        <span class="letter-o" style="color: #FF6B6B;">O</span>
+                        <span class="letter-m" style="color: #4ECDC4;">M</span>
+                        <span class="letter-m2" style="color: #FFE66D;">M</span>
+                        <span class="letter-i" style="color: #95E1D3;">I</span>
+                        <span class="letter-t" style="color: #F38181;">T</span>
+                        <br>
+                        <span class="letter-c2" style="color: #AA96DA;">C</span>
+                        <span class="letter-o2" style="color: #FCBAD3;">O</span>
+                        <span class="letter-d" style="color: #00FF94;">D</span>
+                        <span class="letter-e" style="color: #FF6B6B;">E</span>
+                        <br>
+                        <span class="letter-n" style="color: #4ECDC4;">N</span>
+                        <span class="letter-o3" style="color: #FFE66D;">O</span>
+                        <span class="letter-t2" style="color: #95E1D3;">T</span>
+                        <br>
+                        <span class="letter-c3" style="color: #F38181;">C</span>
+                        <span class="letter-r" style="color: #AA96DA;">R</span>
+                        <span class="letter-i2" style="color: #FCBAD3;">I</span>
+                        <span class="letter-m3" style="color: #00FF94;">M</span>
+                        <span class="letter-e2" style="color: #FF6B6B;">E</span>
+                    </h1>
+                    
+                    <p class="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-12 font-light">
+                        The utility-first launchpad. <br>
+                        <span class="text-brand-green font-mono">git push origin launch --force</span>
+                    </p>
+                    
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+                        <button onclick="switchView('create')" class="w-full sm:w-auto px-10 py-5 bg-brand-green hover:bg-white text-black font-bold text-lg rounded-sm shadow-[0_0_30px_rgba(0,255,148,0.4)] transition-all">
+                            INITIALIZE_TOKEN
+                        </button>
+                        <button onclick="switchView('trenches')" class="w-full sm:w-auto px-10 py-5 bg-transparent border border-zinc-700 hover:border-brand-green text-white font-mono text-lg rounded-sm transition-all">
+                            VIEW_TRENCHES
+                        </button>
+                    </div>
+
+                    <div class="mt-24 animate-bounce text-zinc-600 font-mono text-xs cursor-pointer" onclick="scrollToEl('criteria')">
+                        <i class="fa-solid fa-chevron-down"></i> SCROLL_DOWN
+                    </div>
+                </div>
+            </section>
+
+            <section id="criteria" class="py-32 px-6 border-t border-zinc-900/50 bg-black/20 backdrop-blur-sm">
+                <div class="max-w-7xl mx-auto">
+                    <h2 class="text-3xl md:text-4xl font-bold mb-16 text-white text-center font-mono">SYSTEM_REQUIREMENTS</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="glass-panel p-8 hover:border-brand-green/50 transition-all group rounded-lg">
+                            <i class="fa-brands fa-github text-4xl text-zinc-600 group-hover:text-brand-green mb-6 transition-colors"></i>
+                            <h3 class="text-2xl font-bold text-white mb-2 font-mono">Public_Repo</h3>
+                            <p class="text-zinc-400">Source code must be public. Private repos are rejected instantly.</p>
+                        </div>
+                        <div class="glass-panel p-8 hover:border-brand-green/50 transition-all group rounded-lg">
+                            <i class="fa-solid fa-globe text-4xl text-zinc-600 group-hover:text-brand-green mb-6 transition-colors"></i>
+                            <h3 class="text-2xl font-bold text-white mb-2 font-mono">Live_Deploy</h3>
+                            <p class="text-zinc-400">Vaporware is not allowed. A functional website URL is mandatory.</p>
+                        </div>
+                        <div class="glass-panel p-8 hover:border-brand-green/50 transition-all group rounded-lg">
+                            <i class="fa-brands fa-x-twitter text-4xl text-zinc-600 group-hover:text-brand-green mb-6 transition-colors"></i>
+                            <h3 class="text-2xl font-bold text-white mb-2 font-mono">Social_Proof</h3>
+                            <p class="text-zinc-400">Active communication channels are required. Silent devs get flagged.</p>
+                        </div>
+                        <div class="glass-panel p-8 hover:border-brand-green/50 transition-all group rounded-lg">
+                            <i class="fa-solid fa-shield-halved text-4xl text-zinc-600 group-hover:text-brand-green mb-6 transition-colors"></i>
+                            <h3 class="text-2xl font-bold text-white mb-2 font-mono">Auto_Safety</h3>
+                            <p class="text-zinc-400">Mint authority revoked automatically. Liquidity locked.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="docs" class="py-32 px-6 border-t border-zinc-900/50 bg-black/60">
+                <div class="max-w-4xl mx-auto">
+                    <h2 class="text-3xl md:text-4xl font-bold mb-8 text-white font-mono">Documentation_v1.0</h2>
+                    <div class="prose prose-invert prose-lg text-zinc-400 font-mono">
+                        <p class="mb-4"><span class="text-brand-green">></span> GitPad initializes a fair-launch environment by filtering inputs through strict validation logic.</p>
+                        <p class="mb-4"><span class="text-brand-green">></span> Unlike other pump funnels, we prioritize code visibility.</p>
+                        <div class="mt-8 p-6 border border-zinc-800 bg-black rounded">
+                            <code class="text-brand-green">npm install -g gitpad-cli</code>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="view-create" class="hidden">
+            <section class="py-12 px-6 min-h-screen">
+                <div class="max-w-6xl mx-auto">
+                    <button onclick="switchView('landing')" class="text-zinc-500 hover:text-brand-green mb-8 font-mono flex items-center gap-2 transition-colors">
+                        <i class="fa-solid fa-arrow-left"></i> RETURN_HOME
+                    </button>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-16">
+                        <div class="glass-panel p-8 rounded-lg">
+                            <h2 class="text-3xl font-bold text-white mb-2">Deploy Contract</h2>
+                            <p class="text-zinc-500 font-mono mb-8">Enter parameters for SPL Token initialization.</p>
+
+                            <form onsubmit="handleDeploy(event)" class="space-y-6">
+                                <div>
+                                    <label class="text-xs text-brand-green font-mono block mb-2">TOKEN_NAME <span class="text-red-500">*</span></label>
+                                    <input type="text" id="in-name" class="w-full p-3 rounded-sm tech-input" placeholder="e.g. Neural Net" required oninput="updatePreview()">
+                                </div>
+                                
+                                <div>
+                                    <label class="text-xs text-brand-green font-mono block mb-2">TICKER <span class="text-red-500">*</span></label>
+                                    <input type="text" id="in-ticker" class="w-full p-3 rounded-sm tech-input uppercase" placeholder="e.g. NET" required oninput="updatePreview()">
+                                </div>
+
+                                <div>
+                                    <label class="text-xs text-brand-green font-mono block mb-2">ASSET_IMAGE <span class="text-red-500">*</span></label>
+                                    <input type="file" id="in-file" accept="image/*" class="w-full p-2 rounded-sm tech-input" required onchange="handleImage(event)">
+                                </div>
+
+                                <div>
+                                    <label class="text-xs text-brand-green font-mono block mb-2">MANIFESTO / DESC <span class="text-red-500">*</span></label>
+                                    <textarea id="in-desc" class="w-full p-3 rounded-sm tech-input h-24" placeholder="System description..." required oninput="updatePreview()"></textarea>
+                                </div>
+
+                                <div class="space-y-4 pt-4 border-t border-white/10">
+                                    <div>
+                                        <label class="text-xs text-zinc-400 font-mono block mb-1">OFFICIAL WEBSITE <span class="text-red-500">*</span></label>
+                                        <input type="url" class="w-full p-3 rounded-sm tech-input text-sm" placeholder="https://project.com" required>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs text-zinc-400 font-mono block mb-1">GITHUB REPO <span class="text-red-500">*</span></label>
+                                        <input type="url" class="w-full p-3 rounded-sm tech-input text-sm" placeholder="https://github.com/user/repo" required>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs text-zinc-400 font-mono block mb-1">X (TWITTER) <span class="text-red-500">*</span></label>
+                                        <input type="url" class="w-full p-3 rounded-sm tech-input text-sm" placeholder="https://x.com/project" required>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="w-full py-4 bg-brand-green hover:bg-white text-black font-bold text-lg rounded-sm mt-6 shadow-[0_0_30px_rgba(0,255,148,0.3)] transition-all flex justify-center items-center gap-3">
+                                    <i class="fa-solid fa-rocket"></i> LAUNCH WITH PHANTOM
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="relative hidden lg:block">
+                            <div class="sticky top-24 p-6 border border-brand-green/30 bg-black/60 backdrop-blur rounded-lg">
+                                <div class="absolute top-0 right-0 p-2 text-xs text-brand-green font-mono border-b border-l border-brand-green/30">PREVIEW</div>
+                                
+                                <div class="flex items-center gap-5 mb-6">
+                                    <img id="preview-img" src="https://via.placeholder.com/100/000000/00FF94?text=RAW" class="w-24 h-24 bg-black border border-brand-green object-cover rounded-md">
+                                    <div>
+                                        <h3 id="preview-name" class="text-3xl font-bold text-white">Name</h3>
+                                        <div class="text-brand-green font-mono text-xl mt-1">$<span id="preview-ticker">TICKER</span></div>
+                                    </div>
+                                </div>
+                                
+                                <p id="preview-desc" class="text-zinc-400 font-mono text-sm leading-relaxed mb-6">Description...</p>
+                                
+                                <div class="flex gap-2 text-xs font-mono text-zinc-500">
+                                    <span class="bg-black px-2 py-1 border border-zinc-800 text-brand-green"><i class="fa-brands fa-github"></i> REPO_LINKED</span>
+                                    <span class="bg-black px-2 py-1 border border-zinc-800 text-brand-green"><i class="fa-brands fa-x-twitter"></i> SOCIAL_LINKED</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="view-trenches" class="hidden">
+            <section class="min-h-screen px-4 md:px-6 pt-8">
+                <div class="max-w-[1800px] mx-auto">
+                    <div class="flex justify-between items-end mb-8 border-b border-zinc-800 pb-4 bg-black/40 p-4 rounded-t">
+                        <div>
+                            <h1 class="text-2xl md:text-3xl font-bold text-white mb-1">THE_TRENCHES</h1>
+                            <p class="text-zinc-500 font-mono text-xs">REALTIME_FEED :: MAINNET_BETA</p>
+                        </div>
+                        <button onclick="switchView('create')" class="px-4 md:px-6 py-2 bg-zinc-900 border border-brand-green text-brand-green hover:bg-brand-green hover:text-black transition-colors font-mono text-xs md:text-sm">
+                            + DEPLOY_NEW
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-auto lg:h-[75vh]">
+                        <div class="flex flex-col border border-zinc-800 bg-black/40 backdrop-blur-sm rounded-b-lg h-[500px] lg:h-auto">
+                            <div class="p-3 border-b border-zinc-800 flex justify-between">
+                                <span class="font-bold text-white font-mono">NEW_DEPLOYMENTS</span>
+                                <span class="text-brand-green text-xs animate-pulse">● LIVE</span>
+                            </div>
+                            <div id="col-new" class="flex-1 overflow-y-auto p-4 space-y-3">
+                                <div id="empty-state" class="h-full flex flex-col items-center justify-center opacity-30">
+                                    <i class="fa-solid fa-radar text-4xl mb-4 text-brand-green"></i>
+                                    <span class="font-mono text-xs">SCANNING_BLOCKS...</span>
+                                </div>
+                            </div>
+                        </div>
+
+                         <div class="flex flex-col border border-zinc-800 bg-black/20 opacity-50 rounded-lg h-[200px] lg:h-auto">
+                            <div class="p-3 border-b border-zinc-800"><span class="font-bold text-white font-mono">GRADUATING</span></div>
+                            <div class="flex-1 flex items-center justify-center font-mono text-xs text-zinc-600">NO DATA</div>
+                         </div>
+                         <div class="flex flex-col border border-zinc-800 bg-black/20 opacity-50 rounded-lg h-[200px] lg:h-auto">
+                            <div class="p-3 border-b border-zinc-800"><span class="font-bold text-white font-mono">MIGRATED</span></div>
+                            <div class="flex-1 flex items-center justify-center font-mono text-xs text-zinc-600">NO DATA</div>
+                         </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="bg-black/80 border-t border-zinc-900 py-8 text-center relative z-10">
+        <div class="text-zinc-600 font-mono text-xs">
+            <p class="mb-2">GITPAD_SYSTEMS © 2025</p>
+            <div class="flex justify-center gap-6 mt-4 text-lg">
+                <a href="https://github.com/heil-kaizen/GitPad" target="_blank" class="hover:text-brand-green transition-colors"><i class="fa-brands fa-github"></i></a>
+                <a href="https://x.com/EphraimEzenwa" target="_blank" class="hover:text-brand-green transition-colors"><i class="fa-brands fa-x-twitter"></i></a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        let uploadedImg = null;
+
+        // --- VIEW SWITCHING ---
+        function switchView(viewName) {
+            const views = ['landing', 'create', 'trenches'];
+            views.forEach(v => {
+                const el = document.getElementById('view-' + v);
+                if (v === viewName) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+            window.scrollTo(0,0);
+        }
+
+        // --- SCROLL TO SECTION (On Landing Page) ---
+        function scrollToEl(id) {
+            // Check if we're already on landing page
+            const landingView = document.getElementById('view-landing');
+            const isLandingVisible = !landingView.classList.contains('hidden');
+            
+            if (!isLandingVisible) {
+                // Switch to landing first, then scroll
+                switchView('landing');
+                setTimeout(() => {
+                    const el = document.getElementById(id);
+                    if (el) el.scrollIntoView({behavior: 'smooth'});
+                }, 100);
+            } else {
+                // Already on landing, scroll directly
+                const el = document.getElementById(id);
+                if (el) el.scrollIntoView({behavior: 'smooth'});
+            }
+        }
+
+        // --- PHANTOM CONNECT ---
+        async function connectPhantom() {
+            const isPhantom = window.solana && window.solana.isPhantom;
+            if (!isPhantom) {
+                alert("Phantom Wallet not detected! Please install the extension.");
+                window.open("https://phantom.app/", "_blank");
+                return null;
+            }
+            try {
+                const resp = await window.solana.connect();
+                const pubKey = resp.publicKey.toString();
+                const btn = document.getElementById('wallet-btn');
+                btn.innerText = pubKey.slice(0, 4) + '...' + pubKey.slice(-4);
+                btn.classList.add('bg-brand-green', 'text-black');
+                btn.classList.remove('bg-zinc-900', 'text-white');
+                return pubKey;
+            } catch (err) {
+                console.error("Connection failed", err);
+                return null;
+            }
+        }
+
+        // --- FORM HANDLING ---
+        function handleImage(e) {
+            const file = e.target.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    uploadedImg = e.target.result;
+                    updatePreview();
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function updatePreview() {
+            const name = document.getElementById('in-name').value || 'Name';
+            const ticker = document.getElementById('in-ticker').value || 'TICKER';
+            const desc = document.getElementById('in-desc').value || 'Description...';
+            
+            document.getElementById('preview-name').innerText = name;
+            document.getElementById('preview-ticker').innerText = ticker.toUpperCase();
+            document.getElementById('preview-desc').innerText = desc;
+            if(uploadedImg) document.getElementById('preview-img').src = uploadedImg;
+        }
+
+        async function handleDeploy(e) {
+            e.preventDefault();
+            
+            // Connect first
+            let pubKey = null;
+            if (window.solana && window.solana.isConnected) {
+                pubKey = window.solana.publicKey.toString();
+            } else {
+                pubKey = await connectPhantom();
+            }
+
+            if (!pubKey) return; 
+
+            // Fake Loading
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> CONFIRM IN WALLET...`;
+
+            setTimeout(() => {
+                const name = document.getElementById('in-name').value;
+                const ticker = document.getElementById('in-ticker').value.toUpperCase();
+                const desc = document.getElementById('in-desc').value;
+
+                const card = `
+                    <div class="bg-[#050505] p-4 border border-zinc-800 hover:border-brand-green transition-all cursor-pointer group relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-2 h-2 bg-brand-green rounded-bl"></div>
+                        <div class="flex gap-4">
+                            <img src="${uploadedImg || 'https://via.placeholder.com/50/000000/00FF94'}" class="w-14 h-14 bg-zinc-900 border border-zinc-700 object-cover rounded">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-white truncate">${name}</h4>
+                                <div class="text-xs text-brand-green font-mono mb-1">$${ticker}</div>
+                                <p class="text-xs text-zinc-500 truncate line-clamp-1">${desc}</p>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex gap-2 text-[10px] font-mono text-zinc-600 uppercase">
+                            <span class="bg-zinc-900 px-1 border border-zinc-800 text-brand-green">DEV: ${pubKey.slice(0,4)}..</span>
+                            <span class="bg-zinc-900 px-1 border border-zinc-800">MC: $1.2K</span>
+                        </div>
+                    </div>
+                `;
+
+                const empty = document.getElementById('empty-state');
+                if(empty) empty.style.display = 'none';
+                
+                document.getElementById('col-new').insertAdjacentHTML('afterbegin', card);
+                
+                btn.innerHTML = originalText;
+                switchView('trenches');
+            }, 2000);
+        }
+
+        // Serial Grid Animation
+        function initSerialGrid() {
+            const grid = document.getElementById('animated-grid');
+            if (!grid) return;
+
+            const cellSize = 50; // pixels
+            const cols = Math.ceil(window.innerWidth / cellSize) + 2;
+            const rows = Math.ceil(window.innerHeight / cellSize) + 2;
+
+            grid.style.setProperty('--grid-cols', cols);
+            grid.style.setProperty('--grid-rows', rows);
+
+            // Create grid cells
+            grid.innerHTML = '';
+            const cells = [];
+            for (let i = 0; i < rows * cols; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'grid-cell';
+                cell.dataset.index = i;
+                cell.dataset.row = Math.floor(i / cols);
+                cell.dataset.col = i % cols;
+                grid.appendChild(cell);
+                cells.push(cell);
+            }
+
+            // Serial animation function
+            let currentRow = -1;
+            let currentCol = -1;
+
+            function animateNextCell() {
+                // Reset all previous highlights
+                cells.forEach(cell => {
+                    cell.classList.remove('active', 'row-active', 'col-active');
+                });
+
+                // Get random cell (different each time)
+                const randomIndex = Math.floor(Math.random() * cells.length);
+                const cell = cells[randomIndex];
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+
+                // Only proceed if it's a different row or column than last time
+                if (row === currentRow && col === currentCol) {
+                    // If same cell, pick a different one
+                    const newIndex = (randomIndex + Math.floor(Math.random() * 10) + 1) % cells.length;
+                    const newCell = cells[newIndex];
+                    const newRow = parseInt(newCell.dataset.row);
+                    const newCol = parseInt(newCell.dataset.col);
+                    
+                    // Activate the new cell
+                    newCell.classList.add('active');
+                    
+                    // Highlight entire row and column
+                    cells.forEach(c => {
+                        const cRow = parseInt(c.dataset.row);
+                        const cCol = parseInt(c.dataset.col);
+                        if (cRow === newRow) {
+                            c.classList.add('row-active');
+                        }
+                        if (cCol === newCol) {
+                            c.classList.add('col-active');
+                        }
+                    });
+                    
+                    currentRow = newRow;
+                    currentCol = newCol;
+                } else {
+                    // Activate the cell
+                    cell.classList.add('active');
+                    
+                    // Highlight entire row and column
+                    cells.forEach(c => {
+                        const cRow = parseInt(c.dataset.row);
+                        const cCol = parseInt(c.dataset.col);
+                        if (cRow === row) {
+                            c.classList.add('row-active');
+                        }
+                        if (cCol === col) {
+                            c.classList.add('col-active');
+                        }
+                    });
+                    
+                    currentRow = row;
+                    currentCol = col;
+                }
+
+                // Schedule next animation (subtle timing - slower for less distraction)
+                setTimeout(animateNextCell, 400);
+            }
+
+            // Start animation after a short delay
+            setTimeout(animateNextCell, 1000);
+
+            // Handle window resize
+            let resizeTimeout;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    initSerialGrid();
+                }, 300);
+            });
+        }
+
+        // Initialize grid on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            initSerialGrid();
+        });
+    </script>
+</body>
+</html>
