@@ -1,38 +1,41 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import {
+  launches,
+  type Launch,
+  type InsertLaunch,
+  type UpdateLaunchRequest
+} from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getLaunches(): Promise<Launch[]>;
+  getLaunch(id: number): Promise<Launch | undefined>;
+  createLaunch(launch: InsertLaunch): Promise<Launch>;
+  updateLaunch(id: number, updates: UpdateLaunchRequest): Promise<Launch>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getLaunches(): Promise<Launch[]> {
+    return await db.select().from(launches).orderBy(desc(launches.createdAt));
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getLaunch(id: number): Promise<Launch | undefined> {
+    const [launch] = await db.select().from(launches).where(eq(launches.id, id));
+    return launch;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async createLaunch(insertLaunch: InsertLaunch): Promise<Launch> {
+    const [launch] = await db.insert(launches).values(insertLaunch).returning();
+    return launch;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateLaunch(id: number, updates: UpdateLaunchRequest): Promise<Launch> {
+    const [updated] = await db.update(launches)
+      .set(updates)
+      .where(eq(launches.id, id))
+      .returning();
+    return updated;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
