@@ -12,10 +12,20 @@ interface CreateFormProps {
   onSuccess: () => void;
 }
 
+// Phantom wallet types
+interface PhantomProvider {
+  isPhantom?: boolean;
+  connect: () => Promise<{ publicKey: { toString: () => string } }>;
+  disconnect: () => Promise<void>;
+  signMessage?: (message: Uint8Array) => Promise<{ signature: Uint8Array; publicKey: string }>;
+}
+
 export function CreateForm({ onBack, onSuccess }: CreateFormProps) {
   const { toast } = useToast();
   const createMutation = useCreateLaunch();
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [walletConnected, setWalletConnected] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
 
   const form = useForm<InsertLaunch>({
     resolver: zodResolver(insertLaunchSchema),
@@ -33,9 +43,73 @@ export function CreateForm({ onBack, onSuccess }: CreateFormProps) {
   // Watch values for live preview
   const watchedValues = form.watch();
 
+  const connectPhantom = async () => {
+    setIsConnecting(true);
+    try {
+      const provider = (window as any).phantom?.solana as PhantomProvider;
+      
+      if (!provider || !provider.isPhantom) {
+        toast({
+          title: "Phantom Wallet Not Found",
+          description: "Please install Phantom Wallet extension",
+          variant: "destructive",
+        });
+        window.open('https://phantom.app/', '_blank');
+        setIsConnecting(false);
+        return;
+      }
+
+      const response = await provider.connect();
+      const walletAddress = response.publicKey.toString();
+      
+      setWalletConnected(true);
+      toast({
+        title: "Wallet Connected",
+        description: `Connected to ${walletAddress.slice(0, 8)}...`,
+        variant: "default",
+        className: "bg-black border-primary text-primary font-mono",
+      });
+    } catch (error) {
+      toast({
+        title: "Connection Failed",
+        description: error instanceof Error ? error.message : "Failed to connect wallet",
+        variant: "destructive",
+      });
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
   const onSubmit = async (data: InsertLaunch) => {
     try {
+      // Request Phantom wallet to sign
+      const provider = (window as any).phantom?.solana as PhantomProvider;
+      
+      if (!provider || !provider.isPhantom) {
+        toast({
+          title: "Wallet Not Connected",
+          description: "Please connect your Phantom wallet first",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!provider.signMessage) {
+        toast({
+          title: "Signature Not Supported",
+          description: "Your Phantom wallet doesn't support message signing",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Sign a message with the deployment data
+      const message = new TextEncoder().encode(`Deploy: ${data.name} (${data.ticker})`);
+      const signedMessage = await provider.signMessage(message);
+      
+      // Deploy with signed message
       await createMutation.mutateAsync(data);
+      
       toast({
         title: "Deployment Initiated",
         description: "Token contract deployed successfully to the network.",
@@ -44,18 +118,33 @@ export function CreateForm({ onBack, onSuccess }: CreateFormProps) {
       });
       onSuccess();
     } catch (error) {
-      toast({
-        title: "Deployment Failed",
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive",
-      });
+      if (error instanceof Error && error.message.includes("User rejected")) {
+        toast({
+          title: "Transaction Cancelled",
+          description: "You cancelled the Phantom wallet signature",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Deployment Failed",
+          description: error instanceof Error ? error.message : "Unknown error",
+          variant: "destructive",
+        });
+      }
     }
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const url = e.target.value;
-    form.setValue("imageUrl", url);
-    setPreviewImage(url);
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const base64String = event.target?.result as string;
+        form.setValue("imageUrl", base64String);
+        setPreviewImage(base64String);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   return (
@@ -106,13 +195,14 @@ export function CreateForm({ onBack, onSuccess }: CreateFormProps) {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs text-primary font-mono uppercase tracking-wider">Asset Image URL *</label>
+              <label className="text-xs text-primary font-mono uppercase tracking-wider">Asset Image *</label>
               <div className="relative">
                 <input 
-                  {...form.register("imageUrl")}
+                  type="file"
+                  accept="image/*"
                   onChange={handleImageChange}
-                  className="w-full bg-black/60 border border-zinc-800 focus:border-primary text-white p-3 pl-10 rounded-sm font-mono text-xs outline-none transition-colors"
-                  placeholder="https://..."
+                  className="w-full bg-black/60 border border-zinc-800 focus:border-primary text-white p-3 pl-10 rounded-sm font-mono text-xs outline-none transition-colors file:text-primary file:mr-2"
+                  placeholder="Upload image..."
                 />
                 <Upload className="w-4 h-4 text-zinc-500 absolute left-3 top-3.5" />
               </div>
@@ -168,10 +258,27 @@ export function CreateForm({ onBack, onSuccess }: CreateFormProps) {
               </div>
             </div>
 
+            {!walletConnected && (
+              <button 
+                type="button"
+                onClick={connectPhantom}
+                disabled={isConnecting}
+                className="w-full py-3 bg-zinc-900 border border-primary text-primary hover:bg-primary hover:text-black font-bold font-display text-base uppercase tracking-wider rounded-sm mb-3 transition-all flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isConnecting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Connecting...
+                  </>
+                ) : (
+                  "Connect Wallet"
+                )}
+              </button>
+            )}
+            
             <button 
               type="submit" 
-              disabled={createMutation.isPending}
-              className="w-full py-4 bg-primary hover:bg-white text-black font-bold font-display text-lg uppercase tracking-wider rounded-sm mt-6 shadow-[0_0_30px_rgba(0,255,148,0.3)] hover:shadow-[0_0_50px_rgba(0,255,148,0.5)] transition-all flex justify-center items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={createMutation.isPending || !walletConnected}
+              className="w-full py-4 bg-primary hover:bg-white text-black font-bold font-display text-lg uppercase tracking-wider rounded-sm shadow-[0_0_30px_rgba(0,255,148,0.3)] hover:shadow-[0_0_50px_rgba(0,255,148,0.5)] transition-all flex justify-center items-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {createMutation.isPending ? (
                 <>
@@ -179,7 +286,7 @@ export function CreateForm({ onBack, onSuccess }: CreateFormProps) {
                 </>
               ) : (
                 <>
-                  <Rocket className="w-5 h-5" /> Launch with Phantom
+                  <Rocket className="w-5 h-5" /> Launch
                 </>
               )}
             </button>
